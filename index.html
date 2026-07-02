@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>季節自然 フェノロジー 日記</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .dot { width:10px;height:10px;border-radius:50%;display:inline-block; }
+  .entry-row:hover { background:#f1f5f9; }
+  input[type=date], input[type=text], textarea, select { border:1px solid #cbd5e1;border-radius:8px;padding:6px 10px;width:100%;font-size:0.875rem; }
+  .cat-badge { font-size:0.7rem;padding:2px 8px;border-radius:999px; }
+  #calGrid { display:grid;grid-template-columns:repeat(12,1fr);gap:4px; }
+  .month-col { min-height:120px; }
+</style>
+</head>
+<body class="bg-gradient-to-br from-green-50 to-sky-50 min-h-screen">
+<div class="max-w-6xl mx-auto px-3 py-6">
+  <h1 class="text-3xl font-bold text-center text-green-700 mb-1">🌸 フェノロジー 日記</h1>
+  <p class="text-center text-gray-500 text-sm mb-6">自然イベントを記録・年間カレンダーで俯瞰する</p>
+
+  <div class="flex flex-col lg:flex-row gap-5">
+    <!-- Form -->
+    <div class="lg:w-80 space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-green-100 p-5">
+        <h2 class="font-semibold text-gray-700 mb-3" id="formTitle">新規記録</h2>
+        <div class="space-y-2">
+          <div>
+            <label class="text-xs text-gray-500">日付</label>
+            <input type="date" id="entryDate" aria-label="観察日">
+          </div>
+          <div>
+            <label class="text-xs text-gray-500">カテゴリ</label>
+            <select id="entryCategory" aria-label="カテゴリ">
+              <option value="plant">🌿 植物</option>
+              <option value="bird">🐦 鳥</option>
+              <option value="insect">🐛 昆虫</option>
+              <option value="astro">🌙 天体</option>
+              <option value="weather">⛅ 気象</option>
+              <option value="other">📝 その他</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-gray-500">イベント名</label>
+            <input type="text" id="entryName" placeholder="例: 桜開花" list="eventPresets" aria-label="イベント名">
+            <datalist id="eventPresets"></datalist>
+          </div>
+          <div>
+            <label class="text-xs text-gray-500">場所・地域タグ</label>
+            <input type="text" id="entryLocation" placeholder="例: 東京・代々木公園" aria-label="場所">
+          </div>
+          <div>
+            <label class="text-xs text-gray-500">写真URL（任意）</label>
+            <input type="text" id="entryPhoto" placeholder="https://..." aria-label="写真URL">
+          </div>
+          <div>
+            <label class="text-xs text-gray-500">メモ</label>
+            <textarea id="entryNote" rows="2" placeholder="気温・天気・観察メモ..." aria-label="メモ"></textarea>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button id="saveEntryBtn" class="flex-1 bg-green-600 hover:bg-green-500 text-white py-2 rounded-xl text-sm font-semibold transition-colors" aria-label="保存">保存</button>
+            <button id="cancelEditBtn" class="px-3 border border-gray-200 rounded-xl text-sm text-gray-500 hover:bg-gray-50 hidden" aria-label="キャンセル">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Presets quick add -->
+      <div class="bg-white rounded-2xl shadow-sm border border-green-100 p-4">
+        <h2 class="text-sm font-semibold text-gray-600 mb-2">プリセット（クリックで記入）</h2>
+        <div id="presetBtns" class="flex flex-wrap gap-1"></div>
+      </div>
+    </div>
+
+    <!-- Right -->
+    <div class="flex-1 space-y-4">
+      <!-- Year Selector + Tabs -->
+      <div class="flex gap-3 items-center flex-wrap">
+        <select id="yearSelect" class="bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-sm" aria-label="年選択"></select>
+        <div class="flex gap-1">
+          <button id="tabCalBtn" class="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-medium" aria-label="カレンダービュー">カレンダー</button>
+          <button id="tabListBtn" class="px-3 py-1.5 bg-white border border-gray-200 text-gray-600 rounded-lg text-xs font-medium" aria-label="リストビュー">リスト</button>
+          <button id="tabCompareBtn" class="px-3 py-1.5 bg-white border border-gray-200 text-gray-600 rounded-lg text-xs font-medium" aria-label="年比較ビュー">年比較</button>
+        </div>
+        <span id="entryCount" class="text-xs text-gray-400"></span>
+      </div>
+
+      <!-- Calendar View -->
+      <div id="calView" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 overflow-x-auto">
+        <div class="flex gap-1 mb-2 text-xs text-gray-400 font-medium" id="monthLabels"></div>
+        <div id="calGrid"></div>
+        <div class="mt-3 flex flex-wrap gap-2 text-xs text-gray-400">
+          <span><span class="inline-block w-2 h-2 rounded-full bg-green-400 mr-1"></span>植物</span>
+          <span><span class="inline-block w-2 h-2 rounded-full bg-sky-400 mr-1"></span>鳥</span>
+          <span><span class="inline-block w-2 h-2 rounded-full bg-orange-400 mr-1"></span>昆虫</span>
+          <span><span class="inline-block w-2 h-2 rounded-full bg-purple-400 mr-1"></span>天体</span>
+          <span><span class="inline-block w-2 h-2 rounded-full bg-blue-300 mr-1"></span>気象</span>
+          <span><span class="inline-block w-2 h-2 rounded-full bg-gray-400 mr-1"></span>その他</span>
+        </div>
+      </div>
+
+      <!-- List View -->
+      <div id="listView" class="hidden bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+        <div id="entryList" class="space-y-2 max-h-96 overflow-y-auto"></div>
+      </div>
+
+      <!-- Compare View -->
+      <div id="compareView" class="hidden bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+        <h2 class="text-sm font-semibold text-gray-600 mb-3">同イベント 複数年比較</h2>
+        <div>
+          <label class="text-xs text-gray-400 mr-2">イベント選択:</label>
+          <select id="compareEventSelect" class="text-sm border border-gray-200 rounded px-2 py-1" aria-label="比較イベント選択"></select>
+        </div>
+        <div id="compareResults" class="mt-3 space-y-1"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'phenology_v1';
+const CAT_COLORS = { plant:'#4ade80', bird:'#38bdf8', insect:'#fb923c', astro:'#a78bfa', weather:'#93c5fd', other:'#9ca3af' };
+const CAT_LABELS = { plant:'植物', bird:'鳥', insect:'昆虫', astro:'天体', weather:'気象', other:'その他' };
+const MONTHS = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+const PRESETS = [
+  {name:'桜開花',cat:'plant'},{name:'梅開花',cat:'plant'},{name:'桜満開',cat:'plant'},{name:'桜散り',cat:'plant'},
+  {name:'タンポポ開花',cat:'plant'},{name:'ヒマワリ開花',cat:'plant'},{name:'紅葉見頃',cat:'plant'},{name:'初霜',cat:'weather'},
+  {name:'初雪',cat:'weather'},{name:'初雷',cat:'weather'},{name:'ウグイス初鳴き',cat:'bird'},{name:'ツバメ初見',cat:'bird'},
+  {name:'ホタル初見',cat:'insect'},{name:'カブトムシ初見',cat:'insect'},{name:'蝉初鳴き',cat:'insect'},{name:'トンボ初見',cat:'insect'},
+  {name:'流星群ピーク',cat:'astro'},{name:'春分',cat:'astro'},{name:'夏至',cat:'astro'},{name:'秋分',cat:'astro'},
+  {name:'冬至',cat:'astro'},{name:'初カエル',cat:'insect'},{name:'ススキ穂出',cat:'plant'},{name:'初氷',cat:'weather'},
+];
+
+let entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+let editId = null;
+let currentView = 'cal';
+let selectedYear = new Date().getFullYear();
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
+
+function getYears() {
+  const years = new Set(entries.map(e=>+e.date.slice(0,4)));
+  years.add(new Date().getFullYear());
+  return [...years].sort((a,b)=>b-a);
+}
+
+function renderYearSelect() {
+  const sel = document.getElementById('yearSelect');
+  sel.innerHTML = getYears().map(y=>`<option value="${y}" ${y===selectedYear?'selected':''}>${y}年</option>`).join('');
+}
+
+function renderPresets() {
+  const cont = document.getElementById('presetBtns');
+  cont.innerHTML = PRESETS.map(p=>`
+    <button class="text-xs px-2 py-0.5 rounded-full border hover:bg-green-50 transition-colors" data-name="${p.name}" data-cat="${p.cat}" style="border-color:${CAT_COLORS[p.cat]};color:${CAT_COLORS[p.cat]}" aria-label="${p.name}">${p.name}</button>
+  `).join('');
+  cont.querySelectorAll('button').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.getElementById('entryName').value=btn.dataset.name;
+      document.getElementById('entryCategory').value=btn.dataset.cat;
+      document.getElementById('entryDate').value=new Date().toISOString().slice(0,10);
+    });
+  });
+  // datalist
+  document.getElementById('eventPresets').innerHTML = PRESETS.map(p=>`<option value="${p.name}">`).join('');
+}
+
+function renderCalendar() {
+  const yearEntries = entries.filter(e=>+e.date.slice(0,4)===selectedYear);
+  const labels = document.getElementById('monthLabels');
+  labels.innerHTML = MONTHS.map(m=>`<div class="flex-1 text-center font-medium" style="min-width:60px">${m}</div>`).join('');
+
+  // Group by month
+  const byMonth = Array.from({length:12},()=>[]);
+  yearEntries.forEach(e=>{ const m=+e.date.slice(5,7)-1; byMonth[m].push(e); });
+
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = `<div class="flex gap-1 items-start">${byMonth.map((ms,mi)=>`
+    <div class="flex-1 month-col bg-gray-50 rounded-lg p-1" style="min-width:60px">
+      ${ms.length===0?'<span class="text-xs text-gray-300 block text-center mt-2">—</span>':
+      ms.map(e=>`
+        <div class="mb-1 cursor-pointer hover:opacity-80" title="${e.name}: ${e.date} ${e.location||''}" onclick='showEntryDetail("${e.id}")'>
+          <span class="dot" style="background:${CAT_COLORS[e.cat]||'#9ca3af'}"></span>
+          <span class="text-xs ml-0.5 text-gray-700">${e.date.slice(8)} ${e.name.slice(0,6)}</span>
+        </div>
+      `).join('')}
+    </div>
+  `).join('')}</div>`;
+}
+
+function renderList() {
+  const yearEntries = entries.filter(e=>+e.date.slice(0,4)===selectedYear).sort((a,b)=>a.date.localeCompare(b.date));
+  document.getElementById('entryCount').textContent = yearEntries.length + '件';
+  const list = document.getElementById('entryList');
+  if (yearEntries.length===0) { list.innerHTML='<p class="text-xs text-gray-400 text-center py-6">記録がありません</p>'; return; }
+  list.innerHTML = yearEntries.map(e=>`
+    <div class="entry-row flex items-start gap-3 p-2 rounded-lg border border-gray-50 cursor-pointer" data-id="${e.id}">
+      <div class="w-2 h-2 rounded-full mt-1.5 shrink-0" style="background:${CAT_COLORS[e.cat]}"></div>
+      <div class="flex-1 min-w-0">
+        <div class="flex gap-2 items-center flex-wrap">
+          <span class="text-xs font-medium text-gray-700">${e.date}</span>
+          <span class="cat-badge text-white" style="background:${CAT_COLORS[e.cat]}">${CAT_LABELS[e.cat]}</span>
+          <span class="text-sm font-semibold text-gray-800">${e.name}</span>
+        </div>
+        ${e.location?`<p class="text-xs text-gray-400">📍 ${e.location}</p>`:''}
+        ${e.note?`<p class="text-xs text-gray-500 mt-0.5">${e.note}</p>`:''}
+        ${e.photo?`<img src="${e.photo}" class="mt-1 h-12 rounded object-cover" alt="写真" onerror="this.style.display='none'">`:''}
+      </div>
+      <div class="flex gap-1 shrink-0">
+        <button class="edit-btn text-xs text-indigo-400 hover:text-indigo-600" data-id="${e.id}" aria-label="編集">編集</button>
+        <button class="del-btn text-xs text-red-400 hover:text-red-600" data-id="${e.id}" aria-label="削除">削除</button>
+      </div>
+    </div>
+  `).join('');
+  list.querySelectorAll('.edit-btn').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();editEntry(btn.dataset.id);}));
+  list.querySelectorAll('.del-btn').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();deleteEntry(btn.dataset.id);}));
+}
+
+function renderCompare() {
+  const names = [...new Set(entries.map(e=>e.name))].sort();
+  const sel = document.getElementById('compareEventSelect');
+  sel.innerHTML = names.map(n=>`<option value="${n}">${n}</option>`).join('');
+  updateCompare();
+}
+
+function updateCompare() {
+  const name = document.getElementById('compareEventSelect').value;
+  const matched = entries.filter(e=>e.name===name).sort((a,b)=>a.date.localeCompare(b.date));
+  const byYear = {};
+  matched.forEach(e=>{const y=e.date.slice(0,4); if(!byYear[y]) byYear[y]=[]; byYear[y].push(e);});
+  const results = document.getElementById('compareResults');
+  if (matched.length===0) { results.innerHTML='<p class="text-xs text-gray-400">記録がありません</p>'; return; }
+  const mmdd = matched.map(e=>e.date.slice(5)).sort();
+  const earliest = mmdd[0], latest = mmdd[mmdd.length-1];
+  results.innerHTML = `
+    <div class="text-xs text-gray-500 mb-2">最早: <span class="font-bold text-green-600">${earliest}</span> / 最遅: <span class="font-bold text-red-500">${latest}</span></div>
+    ${Object.entries(byYear).sort((a,b)=>b[0]-a[0]).map(([y,evts])=>
+      `<div class="flex items-center gap-3 py-1 border-b border-gray-50">
+        <span class="text-xs font-bold text-gray-600 w-14">${y}年</span>
+        <div class="flex gap-2 flex-wrap">${evts.map(e=>`<span class="text-xs bg-green-50 px-2 py-0.5 rounded-full text-green-700">${e.date.slice(5)} ${e.location||''}</span>`).join('')}</div>
+      </div>`
+    ).join('')}
+  `;
+}
+
+window.showEntryDetail = function(id) {
+  const e = entries.find(x=>x.id===id); if(!e) return;
+  alert(`${e.date} ${e.name}\n${e.location||''}\n${e.note||''}`);
+};
+
+function editEntry(id) {
+  const e = entries.find(x=>x.id===id); if(!e) return;
+  editId = id;
+  document.getElementById('entryDate').value = e.date;
+  document.getElementById('entryCategory').value = e.cat;
+  document.getElementById('entryName').value = e.name;
+  document.getElementById('entryLocation').value = e.location||'';
+  document.getElementById('entryPhoto').value = e.photo||'';
+  document.getElementById('entryNote').value = e.note||'';
+  document.getElementById('formTitle').textContent = '編集中';
+  document.getElementById('cancelEditBtn').classList.remove('hidden');
+}
+
+function deleteEntry(id) {
+  if(!confirm('削除しますか？')) return;
+  entries = entries.filter(e=>e.id!==id); save(); renderAll();
+}
+
+function clearForm() {
+  ['entryDate','entryName','entryLocation','entryPhoto','entryNote'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('entryCategory').value='plant';
+  editId=null;
+  document.getElementById('formTitle').textContent='新規記録';
+  document.getElementById('cancelEditBtn').classList.add('hidden');
+}
+
+function renderAll() {
+  renderYearSelect();
+  renderCalendar();
+  renderList();
+  renderCompare();
+}
+
+document.getElementById('saveEntryBtn').addEventListener('click', ()=>{
+  const date = document.getElementById('entryDate').value;
+  const name = document.getElementById('entryName').value.trim();
+  if (!date||!name) { alert('日付とイベント名は必須です'); return; }
+  const entry = {
+    id: editId || Date.now().toString(),
+    date, cat: document.getElementById('entryCategory').value,
+    name, location: document.getElementById('entryLocation').value.trim(),
+    photo: document.getElementById('entryPhoto').value.trim(),
+    note: document.getElementById('entryNote').value.trim(),
+    savedAt: Date.now()
+  };
+  if (editId) entries = entries.map(e=>e.id===editId?entry:e);
+  else entries.unshift(entry);
+  save(); clearForm();
+  selectedYear = +date.slice(0,4);
+  renderAll();
+});
+
+document.getElementById('cancelEditBtn').addEventListener('click', clearForm);
+document.getElementById('yearSelect').addEventListener('change', e=>{ selectedYear=+e.target.value; renderCalendar(); renderList(); });
+document.getElementById('compareEventSelect').addEventListener('change', updateCompare);
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('calView').classList.toggle('hidden', v!=='cal');
+  document.getElementById('listView').classList.toggle('hidden', v!=='list');
+  document.getElementById('compareView').classList.toggle('hidden', v!=='compare');
+  [['tabCalBtn','cal'],['tabListBtn','list'],['tabCompareBtn','compare']].forEach(([id,val])=>{
+    const btn=document.getElementById(id);
+    btn.className=btn.className.replace(/bg-green-600 text-white|bg-white border border-gray-200 text-gray-600/g,'');
+    btn.className += v===val?' bg-green-600 text-white':' bg-white border border-gray-200 text-gray-600';
+  });
+}
+
+document.getElementById('tabCalBtn').addEventListener('click', ()=>setView('cal'));
+document.getElementById('tabListBtn').addEventListener('click', ()=>setView('list'));
+document.getElementById('tabCompareBtn').addEventListener('click', ()=>setView('compare'));
+
+// Init
+document.getElementById('entryDate').value = new Date().toISOString().slice(0,10);
+renderPresets();
+renderAll();
+</script>
+</body>
+</html>
